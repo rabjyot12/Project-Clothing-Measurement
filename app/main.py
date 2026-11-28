@@ -73,7 +73,15 @@ def save(body:Submission):
         with db() as con:
             with con.cursor() as cur:
                 cur.execute('''INSERT INTO garment_measurements_v2 (id,garment_name,garment_type,image_filename,image_width,image_height,reference_cm,calibration_pixels,measurements_cm,manual_truth_cm,validation_report,point_data) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)''', (record_id,body.garment_name,body.garment_type,body.image_filename,body.image_width,body.image_height,body.reference_cm,result['calibration_pixels'],Jsonb(result['measurements_cm']),Jsonb(body.manual_truth_cm) if body.manual_truth_cm else None,Jsonb(report) if report else None,Jsonb(body.model_dump())))
-    except psycopg.Error as exc: raise HTTPException(503,'Database unavailable or schema not installed. Run schema.sql') from exc
+    except psycopg.Error as exc:
+        print(
+            f"DATABASE ERROR: {type(exc).__name__}: {exc}",
+            flush=True
+        )
+        raise HTTPException(
+            503,
+            'Database operation failed. Check Render logs.'
+        ) from exc
     return {'id':record_id,**result,'validation':report}
 
 @app.get('/api/records')
@@ -83,4 +91,12 @@ def records():
             with con.cursor() as cur:
                 cur.execute('SELECT id::text,garment_name,garment_type,measurements_cm,validation_report,created_at FROM garment_measurements_v2 ORDER BY created_at DESC LIMIT 100')
                 return [{'id':r[0],'name':r[1],'type':r[2],'measurements_cm':r[3],'validation':r[4],'created_at':r[5].isoformat()} for r in cur.fetchall()]
-    except psycopg.Error as exc: raise HTTPException(503,'Database unavailable or schema not installed') from exc
+    except psycopg.Error as exc:
+        print(
+            f"DATABASE ERROR: {type(exc).__name__}: {exc}",
+            flush=True
+        )
+        raise HTTPException(
+            503,
+            'Database operation failed. Check Render logs.'
+        ) from exc
